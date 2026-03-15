@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Gemini Chatbot</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body{
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 48%, #6dd5ed 100%);
+    min-height: 100vh;
+    margin: 0;
+    color: #fff;
+}
+
+.main-container{
+    display:flex;
+    height:100vh;
+    gap: 15px;
+    padding: 15px;
+}
+
+.sidebar{
+    width:250px;
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 16px;
+    padding: 15px;
+    overflow-y: auto;
+}
+
+.sidebar h3 {
+    margin-top: 0;
+    color: #f3f7ff;
+    font-size: 1.2rem;
+    text-align:center;
+}
+
+#history-list div{
+    padding:10px;
+    margin:8px 0;
+    background: rgba(255,255,255,0.22);
+    cursor:pointer;
+    border-radius:12px;
+    transition: all 0.2s ease;
+    color:#fff;
+    border: 1px solid rgba(255,255,255,0.35);
+}
+
+#history-list div:hover{
+    background: rgba(255,255,255,0.33);
+    transform: translateY(-2px);
+}
+
+.chat-container{
+    flex:1;
+    background: rgba(255,255,255,0.18);
+    border: 1px solid rgba(255,255,255,0.30);
+    border-radius: 16px;
+    box-shadow: 0 10px 45px rgba(0,0,0,0.25);
+    padding: 18px;
+    display:flex;
+    flex-direction:column;
+    max-width: 760px;
+    overflow:hidden;
+}
+
+.chat-container h2{
+    margin-top: 0;
+    color: #fff;
+    letter-spacing: 0.05em;
+    text-align:center;
+}
+
+#chat-box{
+    flex:1;
+    overflow-y:auto;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(0,0,0,0.15);
+    padding:15px;
+    margin-bottom:12px;
+    border-radius: 12px;
+}
+
+.user, .bot{
+    margin: 7px 0;
+    max-width: 80%;
+    border-radius: 14px;
+    padding: 10px 14px;
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+.user{
+    margin-left:auto;
+    background: rgba(36, 120, 255, 0.95);
+    color: #fff;
+    text-align:right;
+}
+
+.bot{
+    margin-right:auto;
+    background: rgba(255,255,255,0.95);
+    color: #102a43;
+    text-align:left;
+}
+
+.input-area{
+    display:flex;
+    gap: 10px;
+}
+
+input{
+    flex:1;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.45);
+    background: rgba(255,255,255,0.9);
+    color:#1a1a1a;
+}
+
+input::placeholder{
+    color:#666;
+}
+
+button{
+    padding:11px 16px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    background: linear-gradient(135deg, #3b82f6, #06b6d4);
+    color:white;
+    font-weight:600;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+button:hover{
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+}
+
+button:active{
+    transform: translateY(0);
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="main-container">
+
+<div class="sidebar">
+
+<h3>Chat History</h3>
+
+<div id="history-list"></div>
+
+<button onclick="newChat()">New Chat</button>
+
+</div>
+
+
+
+<div class="chat-container">
+
+<h2>Gemini Chatbot</h2>
+
+<div id="chat-box"></div>
+
+<div class="input-area">
+<input type="text" id="user-input" placeholder="Type message...">
+<button onclick="sendMessage()">Send</button>
+<button onclick="clearChat()">Clear Chat</button>
+</div>
+
+</div>
+
+<script>
+let chatData = []
+let chatCount = parseInt(localStorage.getItem("chat_count")) || 0
+let currentChat = ""
+
+function newChat(){
+
+chatCount++
+localStorage.setItem("chat_count", chatCount)
+
+currentChat = "chat_" + chatCount
+chatData = []
+
+document.getElementById("chat-box").innerHTML=""
+
+let historyList = document.getElementById("history-list")
+
+let chatItem = document.createElement("div")
+chatItem.innerText = "Chat " + chatCount
+
+let chatId = currentChat
+
+chatItem.onclick = function(){
+loadChat(chatId)
+}
+
+historyList.appendChild(chatItem)
+
+// SAVE CHAT LIST
+let chats = JSON.parse(localStorage.getItem("chat_list")) || []
+chats.push(chatId)
+localStorage.setItem("chat_list", JSON.stringify(chats))
+
+// initialize empty conversation storage for this chat
+localStorage.setItem(currentChat, JSON.stringify(chatData))
+}
+
+function loadAllChats(){
+
+let chats = JSON.parse(localStorage.getItem("chat_list")) || []
+
+let historyList = document.getElementById("history-list")
+
+historyList.innerHTML=""
+
+let lastChatId = null
+
+chats.forEach((chatId, index) => {
+
+let chatItem = document.createElement("div")
+chatItem.innerText = "Chat " + (index+1)
+
+chatItem.onclick = function(){
+loadChat(chatId)
+}
+
+historyList.appendChild(chatItem)
+lastChatId = chatId
+
+})
+
+if(chats.length > 0){
+// load latest chat by default
+loadChat(lastChatId)
+
+// keep count in sync with the latest saved chat
+let match = lastChatId.match(/chat_(\d+)/)
+if (match) {
+chatCount = Math.max(chatCount, parseInt(match[1], 10))
+localStorage.setItem("chat_count", chatCount)
+}
+}
+
+}
+
+function loadChat(chatId){
+let chatBox = document.getElementById("chat-box")
+
+let history = localStorage.getItem(chatId)
+
+chatBox.innerHTML=""
+
+
+// IMPORTANT: reset chatData
+chatData = []
+
+ if (history) {
+        chatData = JSON.parse(history) // now it's valid JSON
+        chatData.forEach(msg => {
+            if(msg.role === "user") {
+                chatBox.innerHTML += `<div class="user"><b>You:</b> ${msg.message}</div>`
+            }
+            if(msg.role === "bot") {
+                chatBox.innerHTML += `<div class="bot"><b>Bot:</b> ${msg.message}</div>`
+            }
+        })
+    }
+
+    currentChat = chatId
+}
+
+async function sendMessage(){
+
+if(!currentChat){
+newChat()
+}
+
+let input = document.getElementById("user-input")
+let message = input.value
+
+if(message.trim()==="") return
+
+let chatBox = document.getElementById("chat-box")
+
+chatBox.innerHTML += `<div class="user"><b>You:</b> ${message}</div>`
+
+// Save user message in JSON
+chatData.push({
+role:"user",
+message:message
+})
+
+input.value=""
+
+const response = await fetch("/chat",{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({message:message})
+})
+
+const data = await response.json()
+
+chatBox.innerHTML += `<div class="bot"><b>Bot:</b> ${data.reply}</div>`
+
+// Save bot reply in JSON
+chatData.push({
+role:"bot",
+message:data.reply
+})
+
+
+chatBox.scrollTop = chatBox.scrollHeight
+
+// Save chat in JSON format
+localStorage.setItem(currentChat, JSON.stringify(chatData))
+}
+
+window.onload = loadAllChats
+
+</script>
+
+</body>
+</html>
